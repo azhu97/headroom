@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: app}
+  template:
+    metadata:
+      labels: {app: app}
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: headroom-app:dev
+          imagePullPolicy: Never # loaded by scripts/cluster-up.sh
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: CONCURRENCY, value: "2"}
+            - {name: QUEUE_SIZE, value: "50"}
+            - {name: WORK_ITERATIONS, value: "125000"} # about 5 ms of CPU
+          resources:
+            # The CPU limit equals the request so every pod has the same
+            # capacity. Otherwise idle host CPU inflates rate_per_pod.
+            requests: {cpu: 200m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            timeoutSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+spec:
+  selector: {app: app}
+  ports:
+    - {name: http, port: 80, targetPort: http}

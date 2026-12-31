@@ -62,21 +62,20 @@ Run each case at least 5 times. Report the median and range.
 
 ## Getting started
 
-1. Install Docker, Go, kubectl, kind, and k6.
-2. Create a cluster and install metrics-server:
+Install Docker, Go, kubectl, and kind (`brew install kind`), and start Docker.
+k6 runs inside the cluster, so it does not need to be installed.
 
-   ```bash
-   kind create cluster --name headroom
-   kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
-   kubectl patch deployment metrics-server -n kube-system --type=json \
-     -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
-   ```
+```bash
+make check     # vet and test
+make cluster   # create the cluster, deploy the app with 2 replicas
+make capacity  # overload one pod to measure rate_per_pod
+make spike     # steady load, then 10x, against the default CPU HPA
+make clean     # delete the cluster
+```
 
-3. Write the Go app with `/work`, `/healthz`, and `/metrics` endpoints.
-4. Deploy it with CPU requests, a readiness probe, and 2 replicas.
-5. Load-test one pod to find `rate_per_pod`.
-6. Add an HPA (60% CPU, 2-20 replicas).
-7. Send steady traffic, jump to 10x, and graph failures against ready pods.
+`make capacity` and `make spike` save their output to `results/`. To change the
+load, run `scripts/capacity.sh RPS` or `scripts/spike.sh BASE_RPS`. Discard any
+run where `dropped_iterations` is above 0: k6 could not offer the full load.
 
 ## Pitfalls
 

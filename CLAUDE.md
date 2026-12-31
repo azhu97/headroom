@@ -4,7 +4,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-As of 2026-12-30 the repo contains only `README.md`, which is the design doc and 5-week plan. There is no Go module, manifests, or tests yet, so there are no build/lint/test commands. Add them here (including how to run a single test) once the code exists.
+Week 1 of the plan in `README.md` is scaffolded: the app, manifests, default CPU HPA, and k6 spike test. Headroom itself (the controller), Prometheus, and Grafana do not exist yet.
+
+## Commands
+
+```bash
+make check                                             # gofmt, vet, tests with -race
+go test ./cmd/app -run TestRejectsWhenQueueFull        # a single test
+make cluster                                           # create cluster, build and deploy; re-run after app changes
+make capacity                                          # measure rate_per_pod (scripts/capacity.sh [RPS])
+make spike                                             # 10x spike vs. default HPA (scripts/spike.sh [BASE_RPS])
+make clean                                             # delete the cluster
+```
+
+## Layout
+
+- `cmd/app`: the scaling target. `app_requests_total` counts arrivals, including rejected requests; use it for `request_rate`. `app_queued_requests` is the queue gauge.
+- `deploy/`: app Deployment and Service, plus one file per autoscaler.
+- `k6/`: load scripts, run as in-cluster Jobs by `scripts/lib.sh`.
+- `scripts/`: must work with macOS's bash 3.2, and must call kubectl through `k` in `lib.sh`, which pins the `kind-headroom` context.
 
 ## What this is
 
@@ -31,14 +49,7 @@ There are two separate Go programs:
 
 ## Local cluster
 
-```bash
-kind create cluster --name headroom
-kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
-kubectl patch deployment metrics-server -n kube-system --type=json \
-  -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
-```
-
-Requires Docker, Go, kubectl, kind, and k6. The baseline app deployment uses CPU requests, a readiness probe, and 2 replicas; the baseline HPA is 60% CPU, 2-20 replicas.
+Requires Docker, Go, kubectl, and kind; k6 runs from its image. The baseline app deployment uses a readiness probe, 2 replicas, and a CPU limit equal to its request so that `rate_per_pod` is the same for every pod. The baseline HPA is 60% CPU, 2-20 replicas.
 
 ## Experiment constraints
 
