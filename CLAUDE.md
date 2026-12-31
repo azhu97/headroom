@@ -17,6 +17,12 @@ make spike                                             # 10x spike vs. default H
 make clean                                             # delete the cluster
 ```
 
+## Commits and pull requests
+
+Work on `main`. Do not create a branch unless asked to.
+
+Do not credit Claude as an author. Leave out `Co-Authored-By: Claude` lines in commit messages and "Generated with Claude Code" lines in PR descriptions.
+
 ## Layout
 
 - `cmd/app`: the scaling target. `app_requests_total` counts arrivals, including rejected requests; use it for `request_rate`. `app_queued_requests` is the queue gauge.
